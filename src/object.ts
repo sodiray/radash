@@ -220,8 +220,17 @@ export const get = <TDefault = unknown>(
   for (const key of segments) {
     if (current === null) return defaultValue as TDefault
     if (current === undefined) return defaultValue as TDefault
-    const dequoted = key.replace(/['"]/g, '')
-    if (dequoted.trim() === '') continue
+    // Only the quotes that wrap a bracket segment are syntax. An apostrophe
+    // inside a key, as in owner's, is part of the name.
+    const trimmed = key.trim()
+    const quote = trimmed[0]
+    const dequoted =
+      trimmed.length >= 2 &&
+      (quote === "'" || quote === '"') &&
+      trimmed[trimmed.length - 1] === quote
+        ? trimmed.slice(1, -1).trim()
+        : trimmed
+    if (dequoted === '') continue
     current = current[dequoted]
   }
   if (current === undefined) return defaultValue as TDefault
