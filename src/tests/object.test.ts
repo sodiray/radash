@@ -351,6 +351,13 @@ describe('object module', () => {
       assert.equal(_.get(jay, 'friends[0][name]'), 'carl')
       assert.equal(_.get(jay, 'friends[0].friends[0].friends[0].age', 22), 22)
     })
+    test('does not strip apostrophes that belong to the key', () => {
+      const obj = { "owner's": 1, owners: 2 }
+      assert.equal(_.get(obj, "owner's"), 1)
+      assert.equal(_.get(obj, '["owner\'s"]'), 1)
+      assert.equal(_.get(obj, 'owners'), 2)
+      assert.deepEqual(_.crush(obj), { "owner's": 1, owners: 2 })
+    })
   })
 
   describe('mapEntries function', () => {
