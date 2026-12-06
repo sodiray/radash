@@ -719,8 +719,10 @@ var radash = (function (exports) {
         return defaultValue;
       if (current === void 0)
         return defaultValue;
-      const dequoted = key.replace(/['"]/g, "");
-      if (dequoted.trim() === "")
+      const trimmed = key.trim();
+      const quote = trimmed[0];
+      const dequoted = trimmed.length >= 2 && (quote === "'" || quote === '"') && trimmed[trimmed.length - 1] === quote ? trimmed.slice(1, -1).trim() : trimmed;
+      if (dequoted === "")
         continue;
       current = current[dequoted];
     }
