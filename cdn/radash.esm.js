@@ -86,6 +86,18 @@ const isEqual = (x, y) => {
   return true;
 };
 
+const setOwn = (obj, key, value) => {
+  if (key === "__proto__") {
+    Object.defineProperty(obj, key, {
+      value,
+      writable: true,
+      enumerable: true,
+      configurable: true
+    });
+  } else {
+    obj[key] = value;
+  }
+};
 const group = (array, getGroupId) => {
   return array.reduce((acc, item) => {
     const groupId = getGroupId(item);
@@ -106,7 +118,7 @@ function zipToObject(keys, values) {
   }
   const getValue = isFunction(values) ? values : isArray(values) ? (_k, i) => values[i] : (_k, _i) => values;
   return keys.reduce((acc, key, idx) => {
-    acc[key] = getValue(key, idx);
+    setOwn(acc, key, getValue(key, idx));
     return acc;
   }, {});
 }
@@ -143,7 +155,8 @@ const counting = (list2, identity) => {
     return {};
   return list2.reduce((acc, item) => {
     const id = identity(item);
-    acc[id] = (acc[id] ?? 0) + 1;
+    const count = Object.prototype.hasOwnProperty.call(acc, id) ? acc[id] : 0;
+    setOwn(acc, id, count + 1);
     return acc;
   }, {});
 };
@@ -166,7 +179,7 @@ const replace = (list2, newItem, match) => {
 };
 const objectify = (array, getKey, getValue = (item) => item) => {
   return array.reduce((acc, item) => {
-    acc[getKey(item)] = getValue(item);
+    setOwn(acc, getKey(item), getValue(item));
     return acc;
   }, {});
 };
@@ -195,14 +208,13 @@ const cluster = (list2, size = 2) => {
   });
 };
 const unique = (array, toKey) => {
-  const valueMap = array.reduce((acc, item) => {
+  const valueMap = /* @__PURE__ */ new Map();
+  for (const item of array) {
     const key = toKey ? toKey(item) : item;
-    if (acc[key])
-      return acc;
-    acc[key] = item;
-    return acc;
-  }, {});
-  return Object.values(valueMap);
+    if (!valueMap.has(key))
+      valueMap.set(key, item);
+  }
+  return Array.from(valueMap.values());
 };
 function* range(startOrLength, end, valueOrMapper = (i) => i, step = 1) {
   const mapper = isFunction(valueOrMapper) ? valueOrMapper : () => valueOrMapper;
@@ -227,11 +239,8 @@ const intersects = (listA, listB, identity) => {
   if (!listA || !listB)
     return false;
   const ident = identity ?? ((x) => x);
-  const dictB = listB.reduce((acc, item) => {
-    acc[ident(item)] = true;
-    return acc;
-  }, {});
-  return listA.some((value) => dictB[ident(value)]);
+  const keysB = new Set(listB.map((item) => ident(item)));
+  return listA.some((value) => keysB.has(ident(value)));
 };
 const fork = (list2, condition) => {
   if (!list2)
@@ -318,11 +327,8 @@ const diff = (root, other, identity = (t) => t) => {
     return [...other];
   if (!other?.length)
     return [...root];
-  const bKeys = other.reduce((acc, item) => {
-    acc[identity(item)] = true;
-    return acc;
-  }, {});
-  return root.filter((a) => !bKeys[identity(a)]);
+  const bKeys = new Set(other.map((item) => identity(item)));
+  return root.filter((a) => !bKeys.has(identity(a)));
 };
 function shift(arr, n) {
   if (arr.length === 0)
