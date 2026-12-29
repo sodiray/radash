@@ -703,6 +703,57 @@ describe('array module', () => {
     })
   })
 
+  describe('Object.prototype keys', () => {
+    test('counting treats prototype keys as normal keys', () => {
+      const result = _.counting(
+        ['toString', 'toString', '__proto__', 'constructor'],
+        x => x
+      )
+      assert.equal(result['toString'], 2)
+      assert.equal(result['__proto__'], 1)
+      assert.equal(result['constructor'], 1)
+      assert.isTrue(Object.prototype.hasOwnProperty.call(result, '__proto__'))
+    })
+
+    test('unique keeps prototype keys', () => {
+      const result = _.unique(['toString', 'toString', '__proto__', 'a'])
+      assert.deepEqual(result, ['toString', '__proto__', 'a'])
+    })
+
+    test('intersects does not false-positive on prototype keys', () => {
+      assert.isFalse(_.intersects(['toString'], ['a']))
+      assert.isTrue(_.intersects(['__proto__'], ['__proto__']))
+    })
+
+    test('diff keeps prototype keys not in the other list', () => {
+      assert.deepEqual(_.diff(['toString', '__proto__', 'a'], ['a']), [
+        'toString',
+        '__proto__'
+      ])
+    })
+
+    test('objectify keeps prototype keys as own entries', () => {
+      const result = _.objectify(
+        [
+          { id: '__proto__', v: 1 },
+          { id: 'toString', v: 2 }
+        ],
+        x => x.id,
+        x => x.v
+      )
+      assert.equal(result['__proto__'], 1)
+      assert.equal(result['toString'], 2)
+      assert.isTrue(Object.prototype.hasOwnProperty.call(result, '__proto__'))
+    })
+
+    test('zipToObject keeps prototype keys as own entries', () => {
+      const result = _.zipToObject(['__proto__', 'toString'], [1, 2])
+      assert.equal(result['__proto__'], 1)
+      assert.equal(result['toString'], 2)
+      assert.isTrue(Object.prototype.hasOwnProperty.call(result, '__proto__'))
+    })
+  })
+
   describe('shift function', () => {
     const arr = [1, 2, 3, 4, 5, 6, 7, 8, 9]
     test('should shift array right 3 positions', () => {
