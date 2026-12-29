@@ -1,6 +1,27 @@
 import { isArray, isFunction } from './typed'
 
 /**
+ * Assign a key as an own property, even when the key is '__proto__'
+ * (a plain assignment would mutate the object's prototype instead).
+ */
+const setOwn = <K extends string | number | symbol, V>(
+  obj: Record<K, V>,
+  key: K,
+  value: V
+): void => {
+  if (key === '__proto__') {
+    Object.defineProperty(obj, key, {
+      value,
+      writable: true,
+      enumerable: true,
+      configurable: true
+    })
+  } else {
+    obj[key] = value
+  }
+}
+
+/**
  * Sorts an array of items into groups. The return value is a map where the keys are
  * the group ids the given getGroupId function produced and the value is an array of
  * each item in that group.
@@ -72,7 +93,7 @@ export function zipToObject<K extends string | number | symbol, V>(
     : (_k: K, _i: number) => values
 
   return keys.reduce((acc, key, idx) => {
-    acc[key] = getValue(key, idx)
+    setOwn(acc, key, getValue(key, idx))
     return acc
   }, {} as Record<K, V>)
 }
@@ -166,7 +187,8 @@ export const counting = <T, TId extends string | number | symbol>(
   if (!list) return {} as Record<TId, number>
   return list.reduce((acc, item) => {
     const id = identity(item)
-    acc[id] = (acc[id] ?? 0) + 1
+    const count = Object.prototype.hasOwnProperty.call(acc, id) ? acc[id] : 0
+    setOwn(acc, id, count + 1)
     return acc
   }, {} as Record<TId, number>)
 }
@@ -206,7 +228,7 @@ export const objectify = <T, Key extends string | number | symbol, Value = T>(
   getValue: (item: T) => Value = item => item as unknown as Value
 ): Record<Key, Value> => {
   return array.reduce((acc, item) => {
-    acc[getKey(item)] = getValue(item)
+    setOwn(acc, getKey(item), getValue(item))
     return acc
   }, {} as Record<Key, Value>)
 }
@@ -295,13 +317,12 @@ export const unique = <T, K extends string | number | symbol>(
   array: readonly T[],
   toKey?: (item: T) => K
 ): T[] => {
-  const valueMap = array.reduce((acc, item) => {
+  const valueMap = new Map<string | number | symbol, T>()
+  for (const item of array) {
     const key = toKey ? toKey(item) : (item as any as string | number | symbol)
-    if (acc[key]) return acc
-    acc[key] = item
-    return acc
-  }, {} as Record<string | number | symbol, T>)
-  return Object.values(valueMap)
+    if (!valueMap.has(key)) valueMap.set(key, item)
+  }
+  return Array.from(valueMap.values())
 }
 
 /**
@@ -378,11 +399,8 @@ export const intersects = <T, K extends string | number | symbol>(
 ): boolean => {
   if (!listA || !listB) return false
   const ident = identity ?? ((x: T) => x as unknown as K)
-  const dictB = listB.reduce((acc, item) => {
-    acc[ident(item)] = true
-    return acc
-  }, {} as Record<string | number | symbol, boolean>)
-  return listA.some(value => dictB[ident(value)])
+  const keysB = new Set(listB.map(item => ident(item)))
+  return listA.some(value => keysB.has(ident(value)))
 }
 
 /**
@@ -529,11 +547,8 @@ export const diff = <T>(
   if (!root?.length && !other?.length) return []
   if (root?.length === undefined) return [...other]
   if (!other?.length) return [...root]
-  const bKeys = other.reduce((acc, item) => {
-    acc[identity(item)] = true
-    return acc
-  }, {} as Record<string | number | symbol, boolean>)
-  return root.filter(a => !bKeys[identity(a)])
+  const bKeys = new Set(other.map(item => identity(item)))
+  return root.filter(a => !bKeys.has(identity(a)))
 }
 
 /**
