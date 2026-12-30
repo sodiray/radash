@@ -345,6 +345,16 @@ describe('curry module', () => {
       expect(mockFunc).toHaveBeenCalledTimes(1)
     })
 
+
+    test('flush cancels the pending invocation', async () => {
+      func()
+      func.flush()
+      expect(mockFunc).toHaveBeenCalledTimes(1)
+      expect(func.isPending()).toBe(false)
+      await _.sleep(610)
+      expect(mockFunc).toHaveBeenCalledTimes(1)
+    })
+
     test('continues to debounce after flush is called', async () => {
       runFunc3Times()
       expect(mockFunc).toHaveBeenCalledTimes(0)
