@@ -553,7 +553,11 @@ const debounce = ({ delay }, func) => {
   debounced.cancel = () => {
     active = false;
   };
-  debounced.flush = (...args) => func(...args);
+  debounced.flush = (...args) => {
+    clearTimeout(timer);
+    timer = void 0;
+    func(...args);
+  };
   return debounced;
 };
 const throttle = ({ interval }, func) => {
