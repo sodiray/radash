@@ -345,7 +345,6 @@ describe('curry module', () => {
       expect(mockFunc).toHaveBeenCalledTimes(1)
     })
 
-
     test('flush cancels the pending invocation', async () => {
       func()
       func.flush()
